@@ -1,4 +1,5 @@
-package main
+// Package config reads the settings of dft.
+package config
 
 import (
 	"fmt"
@@ -13,22 +14,25 @@ const (
 	defaultHistory = 10
 )
 
-type config struct {
-	Dir     kvconf.Path `kv:"dir"`
-	History int         `kv:"history" min:"0"`
+// Config holds the settings.
+type Config struct {
+	// Dir is where the lists are.
+	Dir kvconf.Path `kv:"dir"`
+	// History bounds how many previous lists are looked at.
+	History int `kv:"history" min:"0"`
 }
 
 // SetDefaults implements kvconf.Defaulter.
-func (c *config) SetDefaults() { c.History = defaultHistory }
+func (c *Config) SetDefaults() { c.History = defaultHistory }
 
-// loadConfig reads the optional config file. A mistake in it is an error, so
+// Load reads the optional config file. A mistake in it is an error, so
 // that a mistyped dir never sends tasks to another directory.
-func loadConfig() (*config, error) {
+func Load() (*Config, error) {
 	path, err := kvconf.DefaultPath(appName, "config")
 	if err != nil {
 		return nil, fmt.Errorf("find config: %w", err)
 	}
-	cfg, _, err := kvconf.Load[config](path, kvconf.Options{Strict: true})
+	cfg, _, err := kvconf.Load[Config](path, kvconf.Options{Strict: true})
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
 	}

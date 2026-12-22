@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"os"
 	"time"
+
+	"bnema.dev/dft/internal/cli"
 )
 
 func main() {
-	if err := newRootCmd(time.Now).Execute(); err != nil {
+	if err := cli.NewCommand(time.Now).Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "dft:", err)
 		os.Exit(1)
 	}

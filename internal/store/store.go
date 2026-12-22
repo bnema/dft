@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -132,6 +133,35 @@ func (s *Store) ByID(id int) (Day, error) {
 		return Day{}, fmt.Errorf("%w: %d", ErrNoList, id)
 	}
 	return s.Load(days[id-1])
+}
+
+// Recent returns the list of today, empty when there is none, and up to limit
+// lists before it, the newest first.
+func (s *Store) Recent(today time.Time, limit int) (current Day, previous []Day, err error) {
+	days, err := s.Days()
+	if err != nil {
+		return Day{}, nil, err
+	}
+	current = Day{Date: today}
+	date := today.Format(dateLayout)
+	for _, day := range slices.Backward(days) {
+		dayDate := day.Date.Format(dateLayout)
+		if dayDate > date {
+			continue
+		}
+		if dayDate < date && len(previous) >= limit {
+			break
+		}
+		if day, err = s.Load(day); err != nil {
+			return Day{}, nil, err
+		}
+		if dayDate == date {
+			current = day
+		} else {
+			previous = append(previous, day)
+		}
+	}
+	return current, previous, nil
 }
 
 // Add appends tasks to the list of date.

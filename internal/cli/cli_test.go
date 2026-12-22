@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -11,23 +11,23 @@ import (
 	"github.com/fatih/color"
 )
 
-type cli struct {
+type harness struct {
 	t   *testing.T
 	now time.Time
 }
 
-func newCLI(t *testing.T) *cli {
+func newCLI(t *testing.T) *harness {
 	t.Helper()
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	color.NoColor = true
-	return &cli{t: t, now: time.Date(2026, 12, 21, 23, 59, 0, 0, time.Local)}
+	return &harness{t: t, now: time.Date(2026, 12, 21, 23, 59, 0, 0, time.Local)}
 }
 
-func (c *cli) run(args ...string) (string, error) {
+func (c *harness) run(args ...string) (string, error) {
 	c.t.Helper()
 	var out bytes.Buffer
-	cmd := newRootCmd(func() time.Time { return c.now })
+	cmd := NewCommand(func() time.Time { return c.now })
 	cmd.SetOut(&out)
 	cmd.SetErr(&out)
 	cmd.SetArgs(append([]string{}, args...)) // nil would mean os.Args
@@ -35,7 +35,7 @@ func (c *cli) run(args ...string) (string, error) {
 	return out.String(), err
 }
 
-func (c *cli) want(want string, args ...string) {
+func (c *harness) want(want string, args ...string) {
 	c.t.Helper()
 	got, err := c.run(args...)
 	if err != nil {
@@ -169,7 +169,7 @@ func TestSentencesAreNeverCommandsOrFlags(t *testing.T) {
 func TestErrors(t *testing.T) {
 	c := newCLI(t)
 	for _, args := range [][]string{
-		{" ; "}, {"-d"}, {"-d", "x"}, {"-d", "1"}, {"-l", "x"}, {"-l", "7"}, {"-l", "1", "2"}, {"-l", "-d", "1"},
+		{" ; "}, {"-d"}, {"-d", "x"}, {"-d", "1"}, {"-l", "x"}, {"-l", "7"}, {"-l", "0"}, {"-d", "0:1"}, {"-l", "1", "2"}, {"-l", "-d", "1"},
 	} {
 		if _, err := c.run(args...); err == nil {
 			t.Errorf("dft %q: want an error", args)
