@@ -1,0 +1,72 @@
+# dft
+
+Don't Forget This: a small to-do list for each day, in your terminal. It only
+prints, it never takes over the screen.
+
+```console
+$ dft "buy bread; call mom"
+Tue 22 Dec 2026  #3
+  1 ○ buy bread
+  2 ○ call mom
+```
+
+## Install
+
+```sh
+go install bnema.dev/dft@latest
+```
+
+Linux and macOS, Go 1.27 or newer.
+
+## Usage
+
+| Command | Effect |
+| --- | --- |
+| `dft buy bread` | Add a task to today's list |
+| `dft "buy milk; call mom"` | Add two tasks |
+| `dft` | Show today's list, or nothing when all is done |
+| `dft -d 1 3` | Check tasks 1 and 3; run it again to uncheck them |
+| `dft -l` | Show today's list and the previous ones with their IDs |
+| `dft -l 2` | Show list 2 |
+
+Quote sentences that contain `;`, `'` or other characters special to your shell.
+
+## Show the list when a shell opens
+
+fish, in `~/.config/fish/functions/fish_greeting.fish`:
+
+```fish
+function fish_greeting
+    type -q dft; and dft
+end
+```
+
+bash or zsh, at the end of `~/.bashrc` or `~/.zshrc`:
+
+```sh
+[[ $- == *i* ]] && command -v dft >/dev/null && dft
+```
+
+## Files
+
+Each day is a Markdown file you can edit by hand, such as
+`~/.local/share/dft/2026-12-22.md`:
+
+```markdown
+- [x] buy bread
+- [ ] call mom
+```
+
+The optional config file is `~/.config/dft/config`, or
+`~/Library/Application Support/dft/config` on macOS:
+
+```ini
+dir     = ~/notes/dft   # where the lists are (default: ~/.local/share/dft)
+history = 10            # how many previous lists `dft -l` shows
+```
+
+`dir` must be absolute or start with `~/`. `XDG_DATA_HOME`, `XDG_CONFIG_HOME` and `NO_COLOR` are respected.
+
+## License
+
+[AGPL-3.0](LICENSE)

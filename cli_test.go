@@ -1,0 +1,135 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/fatih/color"
+)
+
+type cli struct {
+	t   *testing.T
+	now time.Time
+}
+
+func newCLI(t *testing.T) *cli {
+	t.Helper()
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	color.NoColor = true
+	return &cli{t: t, now: time.Date(2026, 12, 21, 23, 59, 0, 0, time.Local)}
+}
+
+func (c *cli) run(args ...string) (string, error) {
+	c.t.Helper()
+	var out bytes.Buffer
+	cmd := newRootCmd(func() time.Time { return c.now })
+	cmd.SetOut(&out)
+	cmd.SetErr(&out)
+	cmd.SetArgs(append([]string{}, args...)) // nil would mean os.Args
+	err := cmd.Execute()
+	return out.String(), err
+}
+
+func (c *cli) want(want string, args ...string) {
+	c.t.Helper()
+	got, err := c.run(args...)
+	if err != nil {
+		c.t.Fatalf("dft %q: %v", args, err)
+	}
+	if got != want {
+		c.t.Fatalf("dft %q:\ngot:\n%s\nwant:\n%s", args, got, want)
+	}
+}
+
+func TestDailyFlow(t *testing.T) {
+	c := newCLI(t)
+	c.want("")
+	c.want("", "-l")
+	c.want("Mon 21 Dec 2026  #1\n  1 ○ buy bread\n", "buy", "bread")
+	c.want("Mon 21 Dec 2026  #1\n  1 ○ buy bread\n  2 ○ buy milk\n  3 ○ eat\n", "buy milk ;; eat;")
+	c.want("Mon 21 Dec 2026  #1\n  1 ✓ buy bread\n  2 ○ buy milk\n  3 ✓ eat\n", "-d", "1", "3")
+	c.want("Mon 21 Dec 2026  #1\n  1 ○ buy bread\n  2 ○ buy milk\n  3 ✓ eat\n", "-d", "1")
+
+	c.now = c.now.Add(2 * time.Minute) // past midnight: a new list
+	c.want("")
+	c.want("#1   Mon 21 Dec 2026  1/3 done\n", "-l")
+	c.want("Tue 22 Dec 2026  #2\n  1 ○ call mom\n", "call mom")
+	c.want("Tue 22 Dec 2026  #2\n  1 ○ call mom\n#1   Mon 21 Dec 2026  1/3 done\n", "-l")
+	c.want("Mon 21 Dec 2026  #1\n  1 ○ buy bread\n  2 ○ buy milk\n  3 ✓ eat\n", "-l", "1")
+}
+
+func TestReminderIsSilentWhenAllIsDone(t *testing.T) {
+	c := newCLI(t)
+	c.want("Mon 21 Dec 2026  #1\n  1 ○ a\n", "a")
+	c.want("Mon 21 Dec 2026  #1\n  1 ✓ a\n", "-d", "1")
+	c.want("")
+}
+
+func TestSentencesAreNeverCommandsOrFlags(t *testing.T) {
+	for _, args := range [][]string{
+		{"help", "mom"},
+		{"completion", "bash"},
+		{"list", "gifts"},
+		{"get", "-20%", "coupon", "-l"},
+	} {
+		c := newCLI(t)
+		want := "Mon 21 Dec 2026  #1\n  1 ○ "
+		for i, a := range args {
+			if i > 0 {
+				want += " "
+			}
+			want += a
+		}
+		c.want(want+"\n", args...)
+	}
+}
+
+func TestErrors(t *testing.T) {
+	c := newCLI(t)
+	for _, args := range [][]string{
+		{" ; "}, {"-d"}, {"-d", "x"}, {"-d", "1"}, {"-l", "x"}, {"-l", "7"}, {"-l", "1", "2"}, {"-l", "-d", "1"},
+	} {
+		if _, err := c.run(args...); err == nil {
+			t.Errorf("dft %q: want an error", args)
+		}
+	}
+	c.want("", "-l")
+}
+
+func writeConfig(t *testing.T, text string) {
+	t.Helper()
+	path := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "dft", "config")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestInvalidConfigWritesNothing(t *testing.T) {
+	c := newCLI(t)
+	writeConfig(t, "dir = notes/dft\n") // not absolute
+	if _, err := c.run("a"); err == nil {
+		t.Fatal("want an error")
+	}
+	if _, err := os.Stat(filepath.Join(os.Getenv("XDG_DATA_HOME"), "dft")); !os.IsNotExist(err) {
+		t.Fatalf("the default directory was used: %v", err)
+	}
+}
+
+func TestConfig(t *testing.T) {
+	c := newCLI(t)
+	dir := t.TempDir()
+	writeConfig(t, "dir = "+dir+"\nhistory = 0\n")
+	c.want("Mon 21 Dec 2026  #1\n  1 ○ a\n", "a")
+	if _, err := os.Stat(filepath.Join(dir, "2026-12-21.md")); err != nil {
+		t.Fatal(err)
+	}
+	c.now = c.now.AddDate(0, 0, 1)
+	c.want("", "-l")
+}
