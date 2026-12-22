@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -93,12 +94,49 @@ func TestPendingTasksOfPreviousDays(t *testing.T) {
 	c.want("")
 }
 
+func TestJSON(t *testing.T) {
+	c := newCLI(t)
+	wantJSON := func(want string, args ...string) {
+		t.Helper()
+		out, err := c.run(args...)
+		if err != nil {
+			t.Fatalf("dft %q: %v", args, err)
+		}
+		var got bytes.Buffer
+		if err := json.Compact(&got, []byte(out)); err != nil {
+			t.Fatalf("dft %q: %v", args, err)
+		}
+		if got.String() != want {
+			t.Fatalf("dft %q:\ngot  %s\nwant %s", args, &got, want)
+		}
+	}
+	const (
+		first  = `{"id":1,"date":"2026-12-21","tasks":[{"number":1,"text":"a & b","done":false},{"number":2,"text":"c","done":true}]}`
+		second = `{"id":2,"date":"2026-12-22","tasks":[{"number":1,"text":"d","done":false}]}`
+		closed = `{"id":2,"date":"2026-12-22","tasks":[{"number":1,"text":"d","done":true}]}`
+	)
+	wantJSON("[]", "--json")
+	wantJSON("[]", "-l", "--json")
+	c.want("Mon 21 Dec 2026  #1\n  1 ○ a & b\n  2 ○ c\n", "a & b; c")
+	wantJSON("["+first+"]", "-d", "2", "--json")
+
+	c.now = c.now.AddDate(0, 0, 1)
+	wantJSON("["+second+"]", "--json", "d")
+	wantJSON("["+second+","+first+"]", "--json")
+	wantJSON("["+second+","+first+"]", "--json", "-l")
+	wantJSON("["+first+"]", "-l", "1", "--json")
+	wantJSON("["+closed+"]", "-d", "--json", "1")
+	wantJSON("["+first+"]", "--json")
+	wantJSON("["+closed+","+first+"]", "-l", "--json")
+}
+
 func TestSentencesAreNeverCommandsOrFlags(t *testing.T) {
 	for _, args := range [][]string{
 		{"help", "mom"},
 		{"completion", "bash"},
 		{"list", "gifts"},
 		{"get", "-20%", "coupon", "-l"},
+		{"document", "--json"},
 	} {
 		c := newCLI(t)
 		want := "Mon 21 Dec 2026  #1\n  1 ○ "

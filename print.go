@@ -1,9 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/fatih/color"
 
@@ -37,20 +39,47 @@ func printDay(w io.Writer, day store.Day) error {
 	return err
 }
 
-// printPending prints one line telling which lists have unfinished tasks, or
-// nothing when there are none.
+// printPending prints one line telling how many tasks are left in each of days,
+// or nothing without days.
 func printPending(w io.Writer, days []store.Day) error {
-	var parts []string
-	for _, day := range days {
-		if left := day.Left(); left > 0 {
-			parts = append(parts, fmt.Sprintf("%d in #%d", left, day.ID))
-		}
-	}
-	if len(parts) == 0 {
+	if len(days) == 0 {
 		return nil
+	}
+	parts := make([]string, 0, len(days))
+	for _, day := range days {
+		parts = append(parts, fmt.Sprintf("%d in #%d", day.Left(), day.ID))
 	}
 	_, err := fmt.Fprintln(w, yellow("Still to do: "+strings.Join(parts, ", ")))
 	return err
+}
+
+type jsonDay struct {
+	ID    int        `json:"id"`
+	Date  string     `json:"date"`
+	Tasks []jsonTask `json:"tasks"`
+}
+
+type jsonTask struct {
+	Number int    `json:"number"`
+	Text   string `json:"text"`
+	Done   bool   `json:"done"`
+}
+
+// printJSON prints days as an array, whatever their number, so that scripts
+// always read the same shape.
+func printJSON(w io.Writer, days []store.Day) error {
+	out := make([]jsonDay, 0, len(days))
+	for _, day := range days {
+		tasks := make([]jsonTask, 0, len(day.Tasks))
+		for i, t := range day.Tasks {
+			tasks = append(tasks, jsonTask{Number: i + 1, Text: t.Text, Done: t.Done})
+		}
+		out = append(out, jsonDay{ID: day.ID, Date: day.Date.Format(time.DateOnly), Tasks: tasks})
+	}
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	return enc.Encode(out)
 }
 
 func printSummary(w io.Writer, day store.Day) error {

@@ -29,6 +29,7 @@ Linux and macOS, Go 1.27 or newer.
 | `dft -d 2:1` | Check task 1 of list 2 |
 | `dft -l` | Show today's list and the previous ones with their IDs |
 | `dft -l 2` | Show list 2 |
+| `dft -l --json` | Print the lists as JSON |
 
 Unfinished tasks stay in the list of their day. `dft` reminds you where they are:
 
@@ -37,6 +38,26 @@ $ dft
 Wed 23 Dec 2026  #4
   1 ○ water the plants
 Still to do: 1 in #3
+```
+
+`--json` works with every command and always prints an array of lists, `[]` when
+there is nothing to show. When adding a task, put it first: `dft --json buy bread`.
+
+```console
+$ dft -l 3 --json
+[
+  {
+    "id": 3,
+    "date": "2026-12-22",
+    "tasks": [
+      {
+        "number": 1,
+        "text": "buy bread",
+        "done": true
+      }
+    ]
+  }
+]
 ```
 
 Quote sentences that contain `;`, `'` or other characters special to your shell.
