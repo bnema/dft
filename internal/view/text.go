@@ -60,6 +60,9 @@ func (t Text) Reminder(today store.Day, pending []store.Day) error {
 }
 
 func (t Text) print(text string) error {
+	if text == "" {
+		return nil // stay silent: not even an empty write
+	}
 	_, err := io.WriteString(t.W, text)
 	return err
 }

@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,7 +17,7 @@ type harness struct {
 	now time.Time
 }
 
-func newCLI(t *testing.T) *harness {
+func newHarness(t *testing.T) *harness {
 	t.Helper()
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
@@ -47,7 +48,7 @@ func (c *harness) want(want string, args ...string) {
 }
 
 func TestDailyFlow(t *testing.T) {
-	c := newCLI(t)
+	c := newHarness(t)
 	c.want("")
 	c.want("", "-l")
 	c.want("Mon 21 Dec 2026  #1\n  1 ○ buy bread\n", "buy", "bread")
@@ -64,14 +65,30 @@ func TestDailyFlow(t *testing.T) {
 }
 
 func TestReminderIsSilentWhenAllIsDone(t *testing.T) {
-	c := newCLI(t)
+	c := newHarness(t)
 	c.want("Mon 21 Dec 2026  #1\n  1 ○ a\n", "a")
 	c.want("Mon 21 Dec 2026  #1\n  1 ✓ a\n", "-d", "1")
 	c.want("")
 }
 
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("unexpected write") }
+
+func TestNothingToShowWritesNothing(t *testing.T) {
+	c := newHarness(t)
+	for _, args := range [][]string{{}, {"-l"}} {
+		cmd := NewCommand(func() time.Time { return c.now })
+		cmd.SetOut(failingWriter{})
+		cmd.SetArgs(args)
+		if err := cmd.Execute(); err != nil {
+			t.Errorf("dft %q: %v", args, err)
+		}
+	}
+}
+
 func TestPendingTasksOfPreviousDays(t *testing.T) {
-	c := newCLI(t)
+	c := newHarness(t)
 	c.want("Mon 21 Dec 2026  #1\n  1 ○ a\n  2 ○ b\n", "a; b")
 	c.now = c.now.AddDate(0, 0, 1)
 	c.want("Tue 22 Dec 2026  #2\n  1 ○ c\n", "c")
@@ -96,7 +113,7 @@ func TestPendingTasksOfPreviousDays(t *testing.T) {
 }
 
 func TestHistoryLimitAndFutureLists(t *testing.T) {
-	c := newCLI(t)
+	c := newHarness(t)
 	writeConfig(t, "history = 1\n")
 	start := c.now
 	for i, text := range []string{"a", "b", "future"} {
@@ -111,7 +128,7 @@ func TestHistoryLimitAndFutureLists(t *testing.T) {
 }
 
 func TestJSON(t *testing.T) {
-	c := newCLI(t)
+	c := newHarness(t)
 	wantJSON := func(want string, args ...string) {
 		t.Helper()
 		out, err := c.run(args...)
@@ -154,7 +171,7 @@ func TestSentencesAreNeverCommandsOrFlags(t *testing.T) {
 		{"get", "-20%", "coupon", "-l"},
 		{"document", "--json"},
 	} {
-		c := newCLI(t)
+		c := newHarness(t)
 		want := "Mon 21 Dec 2026  #1\n  1 ○ "
 		for i, a := range args {
 			if i > 0 {
@@ -167,7 +184,7 @@ func TestSentencesAreNeverCommandsOrFlags(t *testing.T) {
 }
 
 func TestErrors(t *testing.T) {
-	c := newCLI(t)
+	c := newHarness(t)
 	for _, args := range [][]string{
 		{" ; "}, {"-d"}, {"-d", "x"}, {"-d", "1"}, {"-l", "x"}, {"-l", "7"}, {"-l", "0"}, {"-d", "0:1"}, {"-l", "1", "2"}, {"-l", "-d", "1"},
 	} {
@@ -190,7 +207,7 @@ func writeConfig(t *testing.T, text string) {
 }
 
 func TestInvalidConfigWritesNothing(t *testing.T) {
-	c := newCLI(t)
+	c := newHarness(t)
 	writeConfig(t, "dir = notes/dft\n") // not absolute
 	if _, err := c.run("a"); err == nil {
 		t.Fatal("want an error")
@@ -201,7 +218,7 @@ func TestInvalidConfigWritesNothing(t *testing.T) {
 }
 
 func TestConfig(t *testing.T) {
-	c := newCLI(t)
+	c := newHarness(t)
 	dir := t.TempDir()
 	writeConfig(t, "dir = "+dir+"\nhistory = 0\n")
 	c.want("Mon 21 Dec 2026  #1\n  1 ○ a\n", "a")
