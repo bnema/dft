@@ -54,6 +54,11 @@ func (d Day) Done() int {
 	return n
 }
 
+// Left counts the unfinished tasks.
+func (d Day) Left() int {
+	return len(d.Tasks) - d.Done()
+}
+
 // Store reads and writes the lists of a directory.
 type Store struct {
 	dir string
@@ -152,7 +157,7 @@ func (s *Store) Toggle(date time.Time, numbers []int) error {
 		seen := make(map[int]bool, len(numbers))
 		for _, n := range numbers {
 			if n < 1 || n > len(taskLines) {
-				return nil, fmt.Errorf("no task %d today", n)
+				return nil, fmt.Errorf("no task %d in this list", n)
 			}
 			if seen[n] {
 				continue

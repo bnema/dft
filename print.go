@@ -37,6 +37,22 @@ func printDay(w io.Writer, day store.Day) error {
 	return err
 }
 
+// printPending prints one line telling which lists have unfinished tasks, or
+// nothing when there are none.
+func printPending(w io.Writer, days []store.Day) error {
+	var parts []string
+	for _, day := range days {
+		if left := day.Left(); left > 0 {
+			parts = append(parts, fmt.Sprintf("%d in #%d", left, day.ID))
+		}
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	_, err := fmt.Fprintln(w, yellow("Still to do: "+strings.Join(parts, ", ")))
+	return err
+}
+
 func printSummary(w io.Writer, day store.Day) error {
 	_, err := fmt.Fprintln(w, faint(fmt.Sprintf("#%-3d %-15s  %d/%d done",
 		day.ID, day.Date.Format(dayLayout), day.Done(), len(day.Tasks))))

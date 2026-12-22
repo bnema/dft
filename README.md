@@ -24,10 +24,20 @@ Linux and macOS, Go 1.27 or newer.
 | --- | --- |
 | `dft buy bread` | Add a task to today's list |
 | `dft "buy milk; call mom"` | Add two tasks |
-| `dft` | Show today's list, or nothing when all is done |
+| `dft` | Show what is left to do, or nothing when all is done |
 | `dft -d 1 3` | Check tasks 1 and 3; run it again to uncheck them |
+| `dft -d 2:1` | Check task 1 of list 2 |
 | `dft -l` | Show today's list and the previous ones with their IDs |
 | `dft -l 2` | Show list 2 |
+
+Unfinished tasks stay in the list of their day. `dft` reminds you where they are:
+
+```console
+$ dft
+Wed 23 Dec 2026  #4
+  1 ○ water the plants
+Still to do: 1 in #3
+```
 
 Quote sentences that contain `;`, `'` or other characters special to your shell.
 
@@ -62,7 +72,7 @@ The optional config file is `~/.config/dft/config`, or
 
 ```ini
 dir     = ~/notes/dft   # where the lists are (default: ~/.local/share/dft)
-history = 10            # how many previous lists `dft -l` shows
+history = 10            # how many previous lists `dft` and `dft -l` look at
 ```
 
 `dir` must be absolute or start with `~/`. `XDG_DATA_HOME`, `XDG_CONFIG_HOME` and `NO_COLOR` are respected.

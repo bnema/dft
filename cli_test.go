@@ -55,7 +55,7 @@ func TestDailyFlow(t *testing.T) {
 	c.want("Mon 21 Dec 2026  #1\n  1 ○ buy bread\n  2 ○ buy milk\n  3 ✓ eat\n", "-d", "1")
 
 	c.now = c.now.Add(2 * time.Minute) // past midnight: a new list
-	c.want("")
+	c.want("Still to do: 2 in #1\n")
 	c.want("#1   Mon 21 Dec 2026  1/3 done\n", "-l")
 	c.want("Tue 22 Dec 2026  #2\n  1 ○ call mom\n", "call mom")
 	c.want("Tue 22 Dec 2026  #2\n  1 ○ call mom\n#1   Mon 21 Dec 2026  1/3 done\n", "-l")
@@ -66,6 +66,30 @@ func TestReminderIsSilentWhenAllIsDone(t *testing.T) {
 	c := newCLI(t)
 	c.want("Mon 21 Dec 2026  #1\n  1 ○ a\n", "a")
 	c.want("Mon 21 Dec 2026  #1\n  1 ✓ a\n", "-d", "1")
+	c.want("")
+}
+
+func TestPendingTasksOfPreviousDays(t *testing.T) {
+	c := newCLI(t)
+	c.want("Mon 21 Dec 2026  #1\n  1 ○ a\n  2 ○ b\n", "a; b")
+	c.now = c.now.AddDate(0, 0, 1)
+	c.want("Tue 22 Dec 2026  #2\n  1 ○ c\n", "c")
+	c.now = c.now.AddDate(0, 0, 1)
+	c.want("Still to do: 1 in #2, 2 in #1\n")
+	c.want("Wed 23 Dec 2026  #3\n  1 ○ d\n", "d")
+	c.want("Wed 23 Dec 2026  #3\n  1 ○ d\nStill to do: 1 in #2, 2 in #1\n")
+
+	for _, args := range [][]string{
+		{"-d", "1:9"}, {"-d", "9:1"}, {"-d", ":1"}, {"-d", "1:"}, {"-d", "x:1"}, {"-d", "1:1", "2:1"}, {"-d", "1:1", "1"},
+	} {
+		if _, err := c.run(args...); err == nil {
+			t.Errorf("dft %q: want an error", args)
+		}
+	}
+	c.want("Mon 21 Dec 2026  #1\n  1 ✓ a\n  2 ✓ b\n", "-d", "1:1", "1:2")
+	c.want("Wed 23 Dec 2026  #3\n  1 ✓ d\n", "-d", "1")
+	c.want("Still to do: 1 in #2\n")
+	c.want("Tue 22 Dec 2026  #2\n  1 ✓ c\n", "-d", "2:1")
 	c.want("")
 }
 
@@ -132,4 +156,5 @@ func TestConfig(t *testing.T) {
 	}
 	c.now = c.now.AddDate(0, 0, 1)
 	c.want("", "-l")
+	c.want("")
 }

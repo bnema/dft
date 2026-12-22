@@ -14,7 +14,10 @@ import (
 	"bnema.dev/dft/internal/store"
 )
 
-const separator = ";"
+const (
+	separator     = ";"
+	listSeparator = ":" // between a list ID and a task number
+)
 
 // app holds what a command needs to run.
 type app struct {
@@ -33,8 +36,9 @@ func newRootCmd(now func() time.Time) *cobra.Command {
 		Short: "Don't Forget This: a small to-do list for each day",
 		Example: `  dft buy bread              add a task
   dft "buy milk; call mom"   add two tasks (the quotes protect ; from the shell)
-  dft                        show today's list, or nothing when all is done
+  dft                        show what is left to do, or nothing when all is done
   dft -d 1 3                 check tasks 1 and 3, or uncheck them
+  dft -d 12:2                check task 2 of list 12
   dft -l                     show today's list and the previous ones
   dft -l 12                  show list 12`,
 		Args:              cobra.ArbitraryArgs,
@@ -89,17 +93,47 @@ func (a app) toggle(args []string) error {
 		return errors.New("which task? example: dft -d 1")
 	}
 	numbers := make([]int, 0, len(args))
-	for _, arg := range args {
-		n, err := strconv.Atoi(arg)
-		if err != nil {
+	var list string // empty for today
+	for i, arg := range args {
+		id, number, ok := strings.Cut(arg, listSeparator)
+		if !ok {
+			id, number = "", arg
+		}
+		n, err := strconv.Atoi(number)
+		if err != nil || (ok && id == "") {
 			return fmt.Errorf("%q is not a task number", arg)
 		}
+		if i > 0 && id != list {
+			return errors.New("check tasks of one list at a time")
+		}
+		list = id
 		numbers = append(numbers, n)
 	}
-	if err := a.store.Toggle(a.today, numbers); err != nil {
+	if list == "" {
+		if err := a.store.Toggle(a.today, numbers); err != nil {
+			return err
+		}
+		return a.showToday()
+	}
+	day, err := a.dayByID(list)
+	if err != nil {
 		return err
 	}
-	return a.showToday()
+	if err := a.store.Toggle(day.Date, numbers); err != nil {
+		return err
+	}
+	if day, err = a.store.Load(day); err != nil {
+		return err
+	}
+	return printDay(a.out, day)
+}
+
+func (a app) dayByID(arg string) (store.Day, error) {
+	id, err := strconv.Atoi(strings.TrimPrefix(arg, "#"))
+	if err != nil {
+		return store.Day{}, fmt.Errorf("%q is not a list ID", arg)
+	}
+	return a.store.ByID(id)
 }
 
 func (a app) list(args []string) error {
@@ -110,11 +144,7 @@ func (a app) list(args []string) error {
 		}
 		return a.showHistory()
 	case 1:
-		id, err := strconv.Atoi(strings.TrimPrefix(args[0], "#"))
-		if err != nil {
-			return fmt.Errorf("%q is not a list ID", args[0])
-		}
-		day, err := a.store.ByID(id)
+		day, err := a.dayByID(args[0])
 		if err != nil {
 			return err
 		}
@@ -124,14 +154,24 @@ func (a app) list(args []string) error {
 	}
 }
 
-// remind prints today's list while something is left to do. It stays silent
-// otherwise, so that it can run each time a shell opens.
+// remind prints today's list while something is left to do in it, then where
+// the previous lists have unfinished tasks. It stays silent when all is done,
+// so that it can run each time a shell opens.
 func (a app) remind() error {
 	day, err := a.store.ByDate(a.today)
-	if err != nil || day.Done() == len(day.Tasks) {
+	if err != nil {
 		return err
 	}
-	return printDay(a.out, day)
+	if day.Left() > 0 {
+		if err := printDay(a.out, day); err != nil {
+			return err
+		}
+	}
+	previous, err := a.previousDays()
+	if err != nil {
+		return err
+	}
+	return printPending(a.out, previous)
 }
 
 func (a app) showToday() error {
@@ -143,26 +183,38 @@ func (a app) showToday() error {
 }
 
 func (a app) showHistory() error {
-	days, err := a.store.Days()
+	days, err := a.previousDays()
 	if err != nil {
 		return err
 	}
+	for _, day := range days {
+		if err := printSummary(a.out, day); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// previousDays returns the last lists before today's, the newest first. The
+// history setting bounds their number.
+func (a app) previousDays() ([]store.Day, error) {
+	days, err := a.store.Days()
+	if err != nil {
+		return nil, err
+	}
 	today := a.today.Format(time.DateOnly)
-	shown := 0
-	for i := len(days) - 1; i >= 0 && shown < a.history; i-- {
-		if days[i].Date.Format(time.DateOnly) == today {
+	var previous []store.Day
+	for i := len(days) - 1; i >= 0 && len(previous) < a.history; i-- {
+		if days[i].Date.Format(time.DateOnly) >= today {
 			continue
 		}
 		day, err := a.store.Load(days[i])
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if err := printSummary(a.out, day); err != nil {
-			return err
-		}
-		shown++
+		previous = append(previous, day)
 	}
-	return nil
+	return previous, nil
 }
 
 // splitTasks cuts text on the separator and drops empty tasks and extra spaces.
