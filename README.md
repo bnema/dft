@@ -31,7 +31,8 @@ Linux and macOS, Go 1.27 or newer.
 | `dft -l 2` | Show list 2 |
 | `dft -l --json` | Print the lists as JSON |
 
-Unfinished tasks stay in the list of their day. `dft` reminds you where they are:
+Unfinished tasks stay in the list of their day. `dft` reminds you where they are,
+in the last 10 lists by default (see `history` below):
 
 ```console
 $ dft
@@ -54,11 +55,19 @@ $ dft -l 3 --json
         "number": 1,
         "text": "buy bread",
         "done": true
+      },
+      {
+        "number": 2,
+        "text": "call mom",
+        "done": false
       }
     ]
   }
 ]
 ```
+
+IDs follow the order of dates: they shift if you add or delete an older file. In
+scripts, rely on `date`.
 
 Quote sentences that contain `;`, `'` or other characters special to your shell.
 

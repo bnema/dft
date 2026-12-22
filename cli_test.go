@@ -92,6 +92,22 @@ func TestPendingTasksOfPreviousDays(t *testing.T) {
 	c.want("Still to do: 1 in #2\n")
 	c.want("Tue 22 Dec 2026  #2\n  1 ✓ c\n", "-d", "2:1")
 	c.want("")
+	c.want("Mon 21 Dec 2026  #1\n  1 ○ a\n  2 ○ b\n", "-d", "#1:1", "1:2")
+}
+
+func TestHistoryLimitAndFutureLists(t *testing.T) {
+	c := newCLI(t)
+	writeConfig(t, "history = 1\n")
+	start := c.now
+	for i, text := range []string{"a", "b", "future"} {
+		c.now = start.AddDate(0, 0, []int{0, 1, 5}[i])
+		if _, err := c.run(text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.now = start.AddDate(0, 0, 2)
+	c.want("Still to do: 1 in #2\n")
+	c.want("#2   Tue 22 Dec 2026  0/1 done\n", "-l")
 }
 
 func TestJSON(t *testing.T) {

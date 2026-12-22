@@ -111,6 +111,7 @@ func (a app) toggle(args []string) error {
 		if !ok {
 			id, number = "", arg
 		}
+		id = strings.TrimPrefix(id, "#")
 		n, err := strconv.Atoi(number)
 		if err != nil || (ok && id == "") {
 			return fmt.Errorf("%q is not a task number", arg)
@@ -226,35 +227,32 @@ func (a app) show(day store.Day) error {
 	return printDay(a.out, day)
 }
 
-// load returns today's list, empty when there is none, and the previous ones.
+// load returns today's list, empty when there is none, and the last lists
+// before it, the newest first. The history setting bounds their number.
 func (a app) load() (today store.Day, previous []store.Day, err error) {
-	if today, err = a.store.ByDate(a.today); err != nil {
-		return store.Day{}, nil, err
-	}
-	previous, err = a.previousDays()
-	return today, previous, err
-}
-
-// previousDays returns the last lists before today's, the newest first. The
-// history setting bounds their number.
-func (a app) previousDays() ([]store.Day, error) {
 	days, err := a.store.Days()
 	if err != nil {
-		return nil, err
+		return store.Day{}, nil, err
 	}
-	today := a.today.Format(time.DateOnly)
-	var previous []store.Day
-	for i := len(days) - 1; i >= 0 && len(previous) < a.history; i-- {
-		if days[i].Date.Format(time.DateOnly) >= today {
+	date := a.today.Format(time.DateOnly)
+	for _, day := range slices.Backward(days) {
+		dayDate := day.Date.Format(time.DateOnly)
+		if dayDate > date {
 			continue
 		}
-		day, err := a.store.Load(days[i])
-		if err != nil {
-			return nil, err
+		if dayDate < date && len(previous) >= a.history {
+			break
 		}
-		previous = append(previous, day)
+		if day, err = a.store.Load(day); err != nil {
+			return store.Day{}, nil, err
+		}
+		if dayDate == date {
+			today = day
+		} else {
+			previous = append(previous, day)
+		}
 	}
-	return previous, nil
+	return today, previous, nil
 }
 
 // splitTasks cuts text on the separator and drops empty tasks and extra spaces.
