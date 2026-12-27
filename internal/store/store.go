@@ -135,6 +135,18 @@ func (s *Store) ByID(id int) (Day, error) {
 	return s.Load(days[id-1])
 }
 
+// Latest returns the list with the highest ID, or ErrNoList when there is none.
+func (s *Store) Latest() (Day, error) {
+	days, err := s.Days()
+	if err != nil {
+		return Day{}, err
+	}
+	if len(days) == 0 {
+		return Day{}, ErrNoList
+	}
+	return s.Load(days[len(days)-1])
+}
+
 // Recent returns the list of today, empty when there is none, and up to limit
 // lists before it, the newest first.
 func (s *Store) Recent(today time.Time, limit int) (current Day, previous []Day, err error) {

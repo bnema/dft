@@ -15,10 +15,12 @@ import (
 const jsonFlag = "json"
 
 const examples = `  dft buy bread              add a task
-  dft "buy milk; call mom"   add two tasks (the quotes protect ; from the shell)
+  dft buy milk, call mom     add two tasks
   dft                        show what is left to do, or nothing when all is done
-  dft -d 1 3                 check tasks 1 and 3, or uncheck them
-  dft -d 12:2                check task 2 of list 12
+  dft -d 1                   check task 1 of the latest list, or uncheck it
+  dft -d 1,3                 same with tasks 1 and 3
+  dft -d 1 12                check task 1 of list 12
+  dft -d 1,3 12              check tasks 1 and 3 of list 12
   dft -l                     show today's list and the previous ones
   dft -l 12                  show list 12
   dft -l --json              print the lists as JSON`
@@ -32,7 +34,7 @@ type options struct {
 func NewCommand(now func() time.Time) *cobra.Command {
 	var opts options
 	cmd := &cobra.Command{
-		Use:               "dft [task; another task]",
+		Use:               "dft [task, another task]",
 		Short:             "Don't Forget This: a small to-do list for each day",
 		Example:           examples,
 		Args:              cobra.ArbitraryArgs,
@@ -46,7 +48,7 @@ func NewCommand(now func() time.Time) *cobra.Command {
 	}
 	flags := cmd.Flags()
 	flags.BoolVarP(&opts.list, "list", "l", false, "show today's list and the previous ones, or the list with this ID")
-	flags.BoolVarP(&opts.done, "done", "d", false, "check tasks by number, or uncheck them")
+	flags.BoolVarP(&opts.done, "done", "d", false, "check or uncheck tasks: -d TASKS [LIST_ID], latest list by default")
 	flags.BoolVar(&opts.json, jsonFlag, false, "print lists as JSON; put it before the text of a new task")
 	flags.SetInterspersed(false) // a dash inside a sentence is not a flag
 	cmd.MarkFlagsMutuallyExclusive("list", "done")

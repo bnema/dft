@@ -39,17 +39,16 @@ func (a app) add(args []string) error {
 }
 
 func (a app) toggle(args []string) error {
-	list, numbers, err := parseTaskRefs(args)
+	list, numbers, err := parseDone(args)
 	if err != nil {
 		return err
 	}
-	if list == todayList {
-		if err := a.store.Toggle(a.today, numbers); err != nil {
-			return err
-		}
-		return a.showToday()
+	var day store.Day
+	if list == latestList {
+		day, err = a.store.Latest()
+	} else {
+		day, err = a.store.ByID(list)
 	}
-	day, err := a.store.ByID(list)
 	if err != nil {
 		return err
 	}

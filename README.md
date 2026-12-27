@@ -4,7 +4,7 @@ Don't Forget This: a small to-do list for each day, in your terminal. It only
 prints, it never takes over the screen.
 
 ```console
-$ dft "buy bread; call mom"
+$ dft buy bread, call mom
 Tue 22 Dec 2026  #3
   1 ○ buy bread
   2 ○ call mom
@@ -23,22 +23,26 @@ Linux and macOS, Go 1.27 or newer.
 | Command | Effect |
 | --- | --- |
 | `dft buy bread` | Add a task to today's list |
-| `dft "buy milk; call mom"` | Add two tasks |
+| `dft buy milk, call mom` | Add two tasks |
 | `dft` | Show what is left to do, or nothing when all is done |
-| `dft -d 1 3` | Check tasks 1 and 3; run it again to uncheck them |
-| `dft -d 2:1` | Check task 1 of list 2 |
+| `dft -d 1` | Check task 1 of the latest list; run it again to uncheck it |
+| `dft -d 1,3` | Check tasks 1 and 3 of the latest list |
+| `dft -d 1 3` | Check task 1 of list 3 |
+| `dft -d 1,2 3` | Check tasks 1 and 2 of list 3 |
 | `dft -l` | Show today's list and the previous ones with their IDs |
 | `dft -l 2` | Show list 2 |
 | `dft -l --json` | Print the lists as JSON |
 
-Unfinished tasks stay in the list of their day. `dft` reminds you where they are,
-in the last 10 lists by default (see `history` below):
+The latest list is the one with the highest ID. Unfinished tasks stay in the list
+of their day. `dft` keeps showing them with their numbers, from the last 10 lists
+by default (see `history` below):
 
 ```console
 $ dft
 Wed 23 Dec 2026  #4
   1 ○ water the plants
-Still to do: 1 in #3
+Tue 22 Dec 2026  #3
+  2 ○ call mom
 ```
 
 `--json` works with every command and always prints an array of lists, `[]` when
@@ -69,7 +73,8 @@ $ dft -l 3 --json
 IDs follow the order of dates: they shift if you add or delete an older file. In
 scripts, rely on `date`.
 
-Quote sentences that contain `;`, `'` or other characters special to your shell.
+A comma always starts a new task. Quote sentences that contain `'`, `&` or other
+characters special to your shell.
 
 ## Show the list when a shell opens
 

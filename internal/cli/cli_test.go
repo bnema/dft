@@ -52,12 +52,12 @@ func TestDailyFlow(t *testing.T) {
 	c.want("")
 	c.want("", "-l")
 	c.want("Mon 21 Dec 2026  #1\n  1 ○ buy bread\n", "buy", "bread")
-	c.want("Mon 21 Dec 2026  #1\n  1 ○ buy bread\n  2 ○ buy milk\n  3 ○ eat\n", "buy milk ;; eat;")
-	c.want("Mon 21 Dec 2026  #1\n  1 ✓ buy bread\n  2 ○ buy milk\n  3 ✓ eat\n", "-d", "1", "3")
+	c.want("Mon 21 Dec 2026  #1\n  1 ○ buy bread\n  2 ○ buy milk\n  3 ○ eat\n", "buy milk ,, eat,")
+	c.want("Mon 21 Dec 2026  #1\n  1 ✓ buy bread\n  2 ○ buy milk\n  3 ✓ eat\n", "-d", "1,3")
 	c.want("Mon 21 Dec 2026  #1\n  1 ○ buy bread\n  2 ○ buy milk\n  3 ✓ eat\n", "-d", "1")
 
 	c.now = c.now.Add(2 * time.Minute) // past midnight: a new list
-	c.want("Still to do: 2 in #1\n")
+	c.want("Mon 21 Dec 2026  #1\n  1 ○ buy bread\n  2 ○ buy milk\n")
 	c.want("#1   Mon 21 Dec 2026  1/3 done\n", "-l")
 	c.want("Tue 22 Dec 2026  #2\n  1 ○ call mom\n", "call mom")
 	c.want("Tue 22 Dec 2026  #2\n  1 ○ call mom\n#1   Mon 21 Dec 2026  1/3 done\n", "-l")
@@ -89,27 +89,41 @@ func TestNothingToShowWritesNothing(t *testing.T) {
 
 func TestPendingTasksOfPreviousDays(t *testing.T) {
 	c := newHarness(t)
-	c.want("Mon 21 Dec 2026  #1\n  1 ○ a\n  2 ○ b\n", "a; b")
+	c.want("Mon 21 Dec 2026  #1\n  1 ○ a\n  2 ○ b\n", "a,", "b")
 	c.now = c.now.AddDate(0, 0, 1)
 	c.want("Tue 22 Dec 2026  #2\n  1 ○ c\n", "c")
 	c.now = c.now.AddDate(0, 0, 1)
-	c.want("Still to do: 1 in #2, 2 in #1\n")
+	const (
+		second = "Tue 22 Dec 2026  #2\n  1 ○ c\n"
+		first  = "Mon 21 Dec 2026  #1\n  1 ○ a\n  2 ○ b\n"
+	)
+	c.want(second + first)
 	c.want("Wed 23 Dec 2026  #3\n  1 ○ d\n", "d")
-	c.want("Wed 23 Dec 2026  #3\n  1 ○ d\nStill to do: 1 in #2, 2 in #1\n")
+	c.want("Wed 23 Dec 2026  #3\n  1 ○ d\n" + second + first)
 
 	for _, args := range [][]string{
-		{"-d", "1:9"}, {"-d", "9:1"}, {"-d", ":1"}, {"-d", "1:"}, {"-d", "x:1"}, {"-d", "1:1", "2:1"}, {"-d", "1:1", "1"},
+		{"-d", "9", "1"}, {"-d", "1", "9"}, {"-d", "1", "0"}, {"-d", "1", "x"}, {"-d", "1,x"},
+		{"-d", "1,"}, {"-d", ",1"}, {"-d", "1:1"}, {"-d", "1", "2", "3"},
 	} {
 		if _, err := c.run(args...); err == nil {
 			t.Errorf("dft %q: want an error", args)
 		}
 	}
-	c.want("Mon 21 Dec 2026  #1\n  1 ✓ a\n  2 ✓ b\n", "-d", "1:1", "1:2")
+	c.want("Mon 21 Dec 2026  #1\n  1 ✓ a\n  2 ○ b\n", "-d", "1", "1")
+	c.want("Wed 23 Dec 2026  #3\n  1 ○ d\n" + second + "Mon 21 Dec 2026  #1\n  2 ○ b\n") // b keeps its number
+	c.want("Mon 21 Dec 2026  #1\n  1 ✓ a\n  2 ✓ b\n", "-d", "2", "1")
 	c.want("Wed 23 Dec 2026  #3\n  1 ✓ d\n", "-d", "1")
-	c.want("Still to do: 1 in #2\n")
-	c.want("Tue 22 Dec 2026  #2\n  1 ✓ c\n", "-d", "2:1")
+	c.want(second)
+	c.want("Tue 22 Dec 2026  #2\n  1 ✓ c\n", "-d", "1", "2")
 	c.want("")
-	c.want("Mon 21 Dec 2026  #1\n  1 ○ a\n  2 ○ b\n", "-d", "#1:1", "1:2")
+	c.want("Mon 21 Dec 2026  #1\n  1 ○ a\n  2 ○ b\n", "-d", "1,2", "#1")
+}
+
+func TestDoneTakesTheLatestListByDefault(t *testing.T) {
+	c := newHarness(t)
+	c.want("Mon 21 Dec 2026  #1\n  1 ○ a\n", "a")
+	c.now = c.now.AddDate(0, 0, 1) // today has no list
+	c.want("Mon 21 Dec 2026  #1\n  1 ✓ a\n", "-d", "1")
 }
 
 func TestHistoryLimitAndFutureLists(t *testing.T) {
@@ -123,7 +137,7 @@ func TestHistoryLimitAndFutureLists(t *testing.T) {
 		}
 	}
 	c.now = start.AddDate(0, 0, 2)
-	c.want("Still to do: 1 in #2\n")
+	c.want("Tue 22 Dec 2026  #2\n  1 ○ b\n")
 	c.want("#2   Tue 22 Dec 2026  0/1 done\n", "-l")
 }
 
@@ -150,7 +164,7 @@ func TestJSON(t *testing.T) {
 	)
 	wantJSON("[]", "--json")
 	wantJSON("[]", "-l", "--json")
-	c.want("Mon 21 Dec 2026  #1\n  1 ○ a & b\n  2 ○ c\n", "a & b; c")
+	c.want("Mon 21 Dec 2026  #1\n  1 ○ a & b\n  2 ○ c\n", "a & b, c")
 	wantJSON("["+first+"]", "-d", "2", "--json")
 
 	c.now = c.now.AddDate(0, 0, 1)
@@ -186,7 +200,7 @@ func TestSentencesAreNeverCommandsOrFlags(t *testing.T) {
 func TestErrors(t *testing.T) {
 	c := newHarness(t)
 	for _, args := range [][]string{
-		{" ; "}, {"-d"}, {"-d", "x"}, {"-d", "1"}, {"-l", "x"}, {"-l", "7"}, {"-l", "0"}, {"-d", "0:1"}, {"-l", "1", "2"}, {"-l", "-d", "1"},
+		{" , "}, {"-d"}, {"-d", "x"}, {"-d", "1"}, {"-l", "x"}, {"-l", "7"}, {"-l", "0"}, {"-d", "0:1"}, {"-l", "1", "2"}, {"-l", "-d", "1"},
 	} {
 		if _, err := c.run(args...); err == nil {
 			t.Errorf("dft %q: want an error", args)
