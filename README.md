@@ -33,7 +33,8 @@ Linux and macOS, Go 1.27 or newer.
 | `dft -l 2` | Show list 2 |
 | `dft -l --json` | Print the lists as JSON |
 
-The latest list is the one with the highest ID. Unfinished tasks stay in the list
+Write the list ID without `#`: your shell reads `#3` as a comment, and `dft`
+would check the latest list instead. The latest list is the one with the highest ID. Unfinished tasks stay in the list
 of their day. `dft` keeps showing them with their numbers, from the last 10 lists
 by default (see `history` below):
 

@@ -135,14 +135,14 @@ func (s *Store) ByID(id int) (Day, error) {
 	return s.Load(days[id-1])
 }
 
-// Latest returns the list with the highest ID, or ErrNoList when there is none.
+// Latest returns the list with the highest ID. It fails when there is no list.
 func (s *Store) Latest() (Day, error) {
 	days, err := s.Days()
 	if err != nil {
 		return Day{}, err
 	}
 	if len(days) == 0 {
-		return Day{}, ErrNoList
+		return Day{}, errors.New("no list yet")
 	}
 	return s.Load(days[len(days)-1])
 }

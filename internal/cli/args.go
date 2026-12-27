@@ -37,7 +37,7 @@ func parseDone(args []string) (list int, numbers []int, err error) {
 	for field := range strings.SplitSeq(args[0], separator) {
 		n, err := strconv.Atoi(field)
 		if err != nil {
-			return 0, nil, fmt.Errorf("%q is not a task number, or numbers such as 1,2", args[0])
+			return 0, nil, fmt.Errorf("%q: want task numbers separated by commas, without spaces, such as 1,2", args[0])
 		}
 		numbers = append(numbers, n)
 	}

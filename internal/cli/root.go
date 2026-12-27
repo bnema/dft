@@ -19,7 +19,7 @@ const examples = `  dft buy bread              add a task
   dft                        show what is left to do, or nothing when all is done
   dft -d 1                   check task 1 of the latest list, or uncheck it
   dft -d 1,3                 same with tasks 1 and 3
-  dft -d 1 12                check task 1 of list 12
+  dft -d 1 12                check task 1 of list 12 (no #: it starts a shell comment)
   dft -d 1,3 12              check tasks 1 and 3 of list 12
   dft -l                     show today's list and the previous ones
   dft -l 12                  show list 12

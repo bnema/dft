@@ -139,6 +139,7 @@ func TestHistoryLimitAndFutureLists(t *testing.T) {
 	c.now = start.AddDate(0, 0, 2)
 	c.want("Tue 22 Dec 2026  #2\n  1 ○ b\n")
 	c.want("#2   Tue 22 Dec 2026  0/1 done\n", "-l")
+	c.want("Sat 26 Dec 2026  #3\n  1 ✓ future\n", "-d", "1") // the highest ID, even ahead of today
 }
 
 func TestJSON(t *testing.T) {
@@ -200,7 +201,7 @@ func TestSentencesAreNeverCommandsOrFlags(t *testing.T) {
 func TestErrors(t *testing.T) {
 	c := newHarness(t)
 	for _, args := range [][]string{
-		{" , "}, {"-d"}, {"-d", "x"}, {"-d", "1"}, {"-l", "x"}, {"-l", "7"}, {"-l", "0"}, {"-d", "0:1"}, {"-l", "1", "2"}, {"-l", "-d", "1"},
+		{" , "}, {"-d"}, {"-d", "x"}, {"-d", "1"}, {"-l", "x"}, {"-l", "7"}, {"-l", "0"}, {"-l", "1", "2"}, {"-l", "-d", "1"},
 	} {
 		if _, err := c.run(args...); err == nil {
 			t.Errorf("dft %q: want an error", args)
